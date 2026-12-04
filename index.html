@@ -1,0 +1,1895 @@
+
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1e293b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>CantiereSmart - Gestionale Rapportini Edili</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- jsPDF & AutoTable per PDF professionali -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <!-- SheetJS (xlsx) per Excel -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      -webkit-tap-highlight-color: transparent;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body class="text-slate-800 pb-28">
+
+  <!-- TOP NAVBAR -->
+  <header class="sticky top-0 z-30 bg-slate-900 text-white shadow-md">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="bg-amber-500 text-slate-900 p-2 rounded-xl shadow-inner">
+          <i data-lucide="hard-hat" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-lg leading-tight tracking-tight">CantiereSmart</h1>
+            <span class="text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded">v4.3 PC</span>
+          </div>
+          <div class="flex items-center gap-1.5 text-xs text-slate-300">
+            <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span id="sync-status-text">Collegamento PC Ufficio...</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <button onclick="openModal('modal-sync')" class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 active:scale-95 transition px-3 py-2 rounded-xl text-xs font-semibold border border-slate-700" title="Connessione Server Ufficio">
+          <i data-lucide="server" class="w-4 h-4 text-sky-400"></i>
+          <span>Server PC</span>
+        </button>
+        <button onclick="openModal('modal-settings')" class="p-2 bg-slate-800 hover:bg-slate-700 active:scale-95 transition rounded-xl border border-slate-700" title="Gestione Cantieri e Operai">
+          <i data-lucide="settings" class="w-5 h-5 text-slate-200"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- SELETTORE CANTIERE E DATA -->
+    <div class="bg-slate-800/90 border-t border-slate-700/80 px-4 py-2.5">
+      <div class="max-w-3xl mx-auto flex flex-col sm:flex-row gap-2">
+        <div class="relative flex-1">
+          <div class="absolute inset-y-0 left-3 flex items-center pointer-events-none">
+            <i data-lucide="building-2" class="w-4 h-4 text-amber-400"></i>
+          </div>
+          <select id="select-site" onchange="handleSiteChange(this.value)" class="w-full bg-slate-900 text-white font-semibold text-sm rounded-xl pl-9 pr-8 py-2.5 border border-slate-600 focus:outline-none focus:border-amber-500 appearance-none">
+          </select>
+          <div class="absolute inset-y-0 right-3 flex items-center pointer-events-none">
+            <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 bg-slate-900 rounded-xl p-1 border border-slate-600">
+          <button onclick="changeDate(-1)" class="p-2 hover:bg-slate-800 rounded-lg text-slate-300 active:scale-95" title="Giorno precedente">
+            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+          </button>
+          <input type="date" id="input-date" onchange="handleDateChange(this.value)" class="bg-transparent text-white font-semibold text-sm px-2 py-1 focus:outline-none text-center flex-1" />
+          <button onclick="changeDate(1)" class="p-2 hover:bg-slate-800 rounded-lg text-slate-300 active:scale-95" title="Giorno successivo">
+            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+          </button>
+          <button onclick="setToday()" class="px-2.5 py-1.5 bg-amber-500/20 text-amber-300 hover:bg-amber-500/30 rounded-lg text-xs font-bold">
+            Oggi
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- CONTENUTO PRINCIPALE -->
+  <main class="max-w-3xl mx-auto px-4 pt-4 space-y-5">
+
+    <!-- BARRA ESPORTAZIONI RAPIDE & CALENDARIO -->
+    <div class="grid grid-cols-3 gap-2">
+      <button onclick="toggleCalendarDrawer()" class="flex items-center justify-center gap-1.5 bg-white hover:bg-slate-50 active:scale-[0.98] transition text-slate-800 font-semibold text-xs sm:text-sm py-3 px-2.5 rounded-2xl shadow-sm border border-slate-200">
+        <i data-lucide="calendar-days" class="w-4 h-4 text-amber-600 shrink-0"></i>
+        <span>Calendario</span>
+      </button>
+      <button onclick="openDailyPdfModal()" class="flex items-center justify-center gap-1.5 bg-white hover:bg-slate-50 active:scale-[0.98] transition text-slate-800 font-semibold text-xs sm:text-sm py-3 px-2.5 rounded-2xl shadow-sm border border-slate-200">
+        <i data-lucide="file-text" class="w-4 h-4 text-rose-600 shrink-0"></i>
+        <span>PDF Giornata</span>
+      </button>
+      <button onclick="openModal('modal-excel')" class="flex items-center justify-center gap-1.5 bg-white hover:bg-slate-50 active:scale-[0.98] transition text-slate-800 font-semibold text-xs sm:text-sm py-3 px-2.5 rounded-2xl shadow-sm border border-slate-200">
+        <i data-lucide="sheet" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+        <span>Excel Ore</span>
+      </button>
+    </div>
+
+    <!-- CALENDARIO MENSILE A SCOMPARSA -->
+    <section id="calendar-drawer" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+      <div class="flex items-center justify-between mb-3">
+        <button onclick="shiftCalendarMonth(-1)" class="p-2 hover:bg-slate-100 rounded-xl text-slate-600">
+          <i data-lucide="chevron-left" class="w-5 h-5"></i>
+        </button>
+        <h3 id="calendar-month-title" class="font-bold text-slate-800 capitalize text-base"></h3>
+        <button onclick="shiftCalendarMonth(1)" class="p-2 hover:bg-slate-100 rounded-xl text-slate-600">
+          <i data-lucide="chevron-right" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="grid grid-cols-7 text-center text-[11px] font-bold text-slate-400 mb-1.5">
+        <div>LUN</div><div>MAR</div><div>MER</div><div>GIO</div><div>VEN</div><div>SAB</div><div>DOM</div>
+      </div>
+      <div id="calendar-grid" class="grid grid-cols-7 gap-1"></div>
+      <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span> Giornata con dati</span>
+        <button onclick="toggleCalendarDrawer()" class="font-semibold text-slate-600 hover:text-slate-900">Chiudi</button>
+      </div>
+    </section>
+
+    <!-- 1. PRESENZE & ORE OPERAI -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+      <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="bg-amber-100 text-amber-800 p-1.5 rounded-lg">
+            <i data-lucide="clock" class="w-4 h-4"></i>
+          </span>
+          <h2 class="font-bold text-slate-800 text-base">1. Operai e Ore Giornaliere</h2>
+        </div>
+        <span id="badge-total-hours" class="bg-amber-500 text-slate-900 font-extrabold text-xs px-2.5 py-1 rounded-full">
+          0 ore
+        </span>
+      </div>
+
+      <div class="p-4 space-y-2.5" id="workers-list"></div>
+
+      <div class="px-4 pb-4 pt-1">
+        <button onclick="openModal('modal-settings')" class="w-full py-2.5 border border-dashed border-slate-300 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 flex items-center justify-center gap-1.5">
+          <i data-lucide="user-plus" class="w-4 h-4"></i>
+          Aggiungi o gestisci operai
+        </button>
+      </div>
+    </section>
+
+    <!-- 2. DESCRIZIONE LAVORAZIONI NOSTRI OPERAI -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+      <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center gap-2">
+        <span class="bg-blue-100 text-blue-800 p-1.5 rounded-lg">
+          <i data-lucide="hammer" class="w-4 h-4"></i>
+        </span>
+        <h2 class="font-bold text-slate-800 text-base">2. Lavorazioni Nostri Operai</h2>
+      </div>
+      <div class="p-4">
+        <textarea id="input-internal-works" rows="4" oninput="updateInternalWorks(this.value)" placeholder="Descrivi le lavorazioni svolte oggi dalla squadra interna (es. Getto pilastri piano primo, disarmo muri controterra, posa ferri...)" class="w-full rounded-xl border border-slate-300 p-3 text-sm focus:outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20"></textarea>
+      </div>
+    </section>
+
+    <!-- 3. DITTE ESTERNE / SUBAPPALTATORI -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+      <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="bg-indigo-100 text-indigo-800 p-1.5 rounded-lg">
+            <i data-lucide="truck" class="w-4 h-4"></i>
+          </span>
+          <h2 class="font-bold text-slate-800 text-base">3. Lavorazioni Ditte Esterne</h2>
+        </div>
+        <button onclick="addSubcontractor()" class="bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-1 shadow-sm">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i> Aggiungi Ditta
+        </button>
+      </div>
+
+      <div id="subcontractors-list" class="p-4 space-y-3"></div>
+    </section>
+
+    <!-- 4. MATERIALI ENTRATI & DDT -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+      <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="bg-emerald-100 text-emerald-800 p-1.5 rounded-lg">
+            <i data-lucide="package-check" class="w-4 h-4"></i>
+          </span>
+          <div>
+            <h2 class="font-bold text-slate-800 text-base leading-tight">4. Materiali Entrati & DDT</h2>
+            <p class="text-[11px] text-slate-500">Inserisci bolle e materiali ricevuti in cantiere</p>
+          </div>
+        </div>
+        <button onclick="addManualDDT()" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1 shadow-sm shrink-0">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i> Aggiungi DDT
+        </button>
+      </div>
+
+      <div id="ddt-list" class="p-4 space-y-3"></div>
+    </section>
+
+    <!-- 5. ADDESTRAMENTO & NOTE SICUREZZA / VARIE -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+      <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center gap-2">
+        <span class="bg-rose-100 text-rose-800 p-1.5 rounded-lg">
+          <i data-lucide="shield-alert" class="w-4 h-4"></i>
+        </span>
+        <h2 class="font-bold text-slate-800 text-base">5. Addestramento, Sicurezza & Note</h2>
+      </div>
+      <div class="p-4 space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Addestramento / Riunioni Sicurezza</label>
+          <textarea id="input-training" rows="2" oninput="updateTrainingNotes(this.value)" placeholder="Es. Riunione coordinamento ponteggi, verifica DPI, formazione uso gru..." class="w-full rounded-xl border border-slate-300 p-3 text-sm focus:outline-none focus:border-amber-500"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Note Generali / Meteo / Imprevisti</label>
+          <textarea id="input-notes" rows="2" oninput="updateGeneralNotes(this.value)" placeholder="Es. Pioggia dalle 14:00, fermo getto..." class="w-full rounded-xl border border-slate-300 p-3 text-sm focus:outline-none focus:border-amber-500"></textarea>
+        </div>
+      </div>
+    </section>
+
+    <!-- PULSANTE VERDE SALVA GIORNATA IN FONDO ALLA PAGINA -->
+    <section class="pt-1 pb-6">
+      <button id="btn-save-day-green" onclick="saveDayAndSyncNow()" class="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] transition text-white font-extrabold text-base py-4 px-5 rounded-2xl shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-3 border-2 border-emerald-500">
+        <i data-lucide="save" class="w-6 h-6"></i>
+        <span>SALVA GIORNATA</span>
+      </button>
+      <p id="last-saved-hint" class="text-center text-xs text-slate-500 mt-2 font-medium">
+        Salva e allinea subito i dati sul PC dell'ufficio e su tutti i telefoni.
+      </p>
+    </section>
+
+  </main>
+
+  <!-- TOAST NOTIFICHE -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-xl text-sm font-semibold flex items-center gap-2.5 max-w-[92vw]">
+    <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-400 shrink-0"></i>
+    <span id="toast-text">Salvato</span>
+  </div>
+
+  <!-- MODALE 1: GESTIONE CANTIERI E OPERAI -->
+  <div id="modal-settings" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <h3 class="font-bold text-lg text-slate-800 flex items-center gap-2">
+          <i data-lucide="settings" class="w-5 h-5 text-amber-500"></i>
+          Cantieri & Operai
+        </h3>
+        <button onclick="closeModal('modal-settings')" class="p-1.5 rounded-xl hover:bg-slate-200 text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-6">
+        <div>
+          <h4 class="font-bold text-sm text-slate-700 uppercase tracking-wider mb-2">Elenco Cantieri Attivi</h4>
+          <div class="flex gap-2 mb-3">
+            <input type="text" id="new-site-name" placeholder="Nome nuovo cantiere (es. Villa Rossi)" class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
+            <button onclick="addNewSite()" class="bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold text-sm px-4 py-2 rounded-xl">
+              Aggiungi
+            </button>
+          </div>
+          <div id="settings-sites-list" class="space-y-2"></div>
+        </div>
+
+        <div class="border-t border-slate-200 pt-5">
+          <h4 class="font-bold text-sm text-slate-700 uppercase tracking-wider mb-2">Squadra Operai</h4>
+          <div class="flex gap-2 mb-3">
+            <input type="text" id="new-worker-name" placeholder="Nome e Cognome operaio" class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
+            <button onclick="addNewWorker()" class="bg-slate-800 hover:bg-slate-900 text-white font-bold text-sm px-4 py-2 rounded-xl">
+              Aggiungi
+            </button>
+          </div>
+          <div id="settings-workers-list" class="space-y-2"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALE 2: CONNESSIONE SERVER PC UFFICIO -->
+  <div id="modal-sync" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <h3 class="font-bold text-lg text-slate-800 flex items-center gap-2">
+          <i data-lucide="server" class="w-5 h-5 text-sky-500"></i>
+          Server PC Ufficio
+        </h3>
+        <button onclick="closeModal('modal-sync')" class="p-1.5 rounded-xl hover:bg-slate-200 text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <p class="text-sm text-slate-600 leading-relaxed">
+          Tutti i dati vengono salvati nel file <strong>archivio_cantiere.json</strong> sul PC dell'ufficio e fusi automaticamente con i rapportini presenti sul telefono.
+        </p>
+
+        <div class="bg-sky-50 border border-sky-200 rounded-2xl p-3.5">
+          <label class="block text-xs font-bold text-sky-900 uppercase mb-1.5">Indirizzo Server PC Ufficio</label>
+          <input type="url" id="input-server-url" class="w-full bg-white border border-sky-300 rounded-xl px-3 py-2 font-mono text-xs text-slate-800" />
+          <div class="mt-2.5 flex items-center justify-between gap-2">
+            <button onclick="resetDefaultServerUrl()" class="text-xs font-semibold text-slate-600 hover:underline">
+              Ripristina Predefinito
+            </button>
+            <button onclick="saveServerUrl()" class="bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs px-4 py-2 rounded-xl">
+              Salva Indirizzo
+            </button>
+          </div>
+        </div>
+
+        <button onclick="recoverAndMergeAllSources()" class="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm rounded-xl flex items-center justify-center gap-2 shadow-sm">
+          <i data-lucide="layers" class="w-4 h-4"></i>
+          Recupera e Unisci Tutto (PC + Telefono)
+        </button>
+
+        <button onclick="forceManualSync()" class="w-full py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2">
+          <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+          Allinea Ora con il PC dell'Ufficio
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALE 3: ESPORTAZIONE PDF GIORNATA -->
+  <div id="modal-pdf" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <h3 class="font-bold text-lg text-slate-800 flex items-center gap-2">
+          <i data-lucide="file-text" class="w-5 h-5 text-rose-600"></i>
+          Rapportino Giornaliero PDF
+        </h3>
+        <button onclick="closeDailyPdfModal()" class="p-1.5 rounded-xl hover:bg-slate-200 text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-sm space-y-1">
+          <div><span class="text-slate-500">Cantiere:</span> <strong id="pdf-preview-site"></strong></div>
+          <div><span class="text-slate-500">Data:</span> <strong id="pdf-preview-date"></strong></div>
+          <div><span class="text-slate-500">Totale Ore Squadra:</span> <strong id="pdf-preview-hours"></strong></div>
+          <div class="pt-1 text-xs text-slate-600" id="pdf-preview-counts"></div>
+        </div>
+
+        <p class="text-xs text-slate-500">
+          Entrambi i pulsanti generano lo <strong>stesso identico PDF completo</strong> con operai, lavorazioni, ditte esterne, DDT e note.
+        </p>
+
+        <div class="grid grid-cols-1 gap-2.5">
+          <button onclick="exportDailyPDF('download')" class="w-full py-3.5 bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2 shadow-sm">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            Scarica PDF per Stampa
+          </button>
+          <button onclick="exportDailyPDF('share')" class="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2 shadow-sm">
+            <i data-lucide="share-2" class="w-4 h-4"></i>
+            Invia PDF (WhatsApp / Email)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALE 4: ESPORTAZIONE EXCEL ORE OPERAI PER GIORNO -->
+  <div id="modal-excel" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <h3 class="font-bold text-lg text-slate-800 flex items-center gap-2">
+          <i data-lucide="sheet" class="w-5 h-5 text-emerald-600"></i>
+          Esporta Excel Ore per Giorno
+        </h3>
+        <button onclick="closeModal('modal-excel')" class="p-1.5 rounded-xl hover:bg-slate-200 text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Ambito Cantiere</label>
+          <select id="excel-site-scope" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-semibold bg-white">
+            <option value="CURRENT">Solo cantiere selezionato</option>
+            <option value="ALL">Tutti i cantieri (ore sommate per giorno)</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Dal Giorno</label>
+            <input type="date" id="excel-date-from" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Al Giorno</label>
+            <input type="date" id="excel-date-to" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold" />
+          </div>
+        </div>
+
+        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-900">
+          Il file Excel avrà <strong>una riga per ogni operaio</strong>, <strong>una colonna per ciascun giorno</strong> nell'intervallo selezionato e la colonna <strong>Totale Ore</strong> sull'estremità destra.
+        </div>
+
+        <button onclick="exportHoursExcel()" class="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2 shadow-sm">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+          Scarica Foglio Excel (.xlsx)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. STATO APPLICATIVO, PERSISTENZA E SERVER PC UFFICIO
+    // =========================================================
+    const STORAGE_KEY = 'cantieresmart_v4_data';
+    const ALL_LOCAL_KEYS = ['cantieresmart_v4_data', 'cantieresmart_v3_data', 'cantieresmart_v1_data'];
+    const SERVER_URL_KEY = 'cantieresmart_office_server_url';
+    const DEFAULT_SERVER_URL = 'https://investments-opportunities-servers-keep.trycloudflare.com';
+
+    let officeServerUrl = (localStorage.getItem(SERVER_URL_KEY) || DEFAULT_SERVER_URL).replace(/\/+$/, '');
+
+    function getTodayISO() {
+      const d = new Date();
+      const off = d.getTimezoneOffset() * 60000;
+      return new Date(d.getTime() - off).toISOString().split('T')[0];
+    }
+
+    function formatDateIT(iso) {
+      if (!iso) return '';
+      const [y, m, d] = iso.split('-');
+      return `${d}/${m}/${y}`;
+    }
+
+    function getDefaultState() {
+      return {
+        sites: [
+          { id: 'site_1', name: 'Cantiere 1 Tulipano' },
+          { id: 'site_2', name: 'Cantiere 2 Caserma' }
+        ],
+        workers: [
+          { id: 'w_1', name: 'Simone (Geometra)' },
+          { id: 'w_2', name: 'Iari' },
+          { id: 'w_3', name: 'Roberto' },
+          { id: 'w_4', name: 'Massimo' },
+          { id: 'w_5', name: 'Alex' },
+          { id: 'w_6', name: 'Singh' },
+          { id: 'w_7', name: 'Antonio' },
+          { id: 'w_8', name: 'Florian' }
+        ],
+        reports: {},
+        deletedIds: {},
+        updatedAt: 0
+      };
+    }
+
+    let appState = getDefaultState();
+    let currentSiteId = 'site_1';
+    let currentDate = getTodayISO();
+    let calendarViewDate = new Date();
+    let syncDebounceTimer = null;
+    let isEditingInput = false;
+    let frozenPdfSnapshot = null;
+    let isSyncingNow = false;
+    let hasLocalUnsavedEdits = false;
+
+    function canonicalSiteId(rawId, rawName = '') {
+      const idStr = String(rawId || '').trim();
+      const nameLower = String(rawName || '').toLowerCase().trim();
+      if (idStr === 'cantiere_1' || idStr === 'site_1' || nameLower.includes('tulipano')) return 'site_1';
+      if (idStr === 'cantiere_2' || idStr === 'site_2' || nameLower.includes('caserma')) return 'site_2';
+      return idStr || 'site_1';
+    }
+
+    function normalizeState(raw) {
+      const base = getDefaultState();
+      if (!raw || typeof raw !== 'object') return base;
+
+      const siteIdAlias = {};
+      const sitesMap = new Map();
+      base.sites.forEach((s) => sitesMap.set(s.id, { ...s }));
+
+      if (Array.isArray(raw.sites) && raw.sites.length) {
+        raw.sites.forEach((s) => {
+          if (!s) return;
+          const canonId = canonicalSiteId(s.id, s.name);
+          if (s.id) siteIdAlias[s.id] = canonId;
+          const existing = sitesMap.get(canonId);
+          if (!existing) {
+            sitesMap.set(canonId, { id: canonId, name: s.name || 'Cantiere' });
+          } else if (s.name && s.name.trim()) {
+            existing.name = s.name.trim();
+          }
+        });
+      }
+      const sites = Array.from(sitesMap.values());
+
+      let workers = [...base.workers];
+      if (Array.isArray(raw.workers) && raw.workers.length) {
+        workers = raw.workers.map((w, i) =>
+          typeof w === 'string' ? { id: `w_${i + 1}`, name: w } : { id: w.id || `w_${i + 1}`, name: w.name || 'Operaio' }
+        );
+      } else if (Array.isArray(raw.workerRoster) && raw.workerRoster.length) {
+        workers = raw.workerRoster.map((name, i) => ({ id: `w_${i + 1}`, name: String(name) }));
+      }
+
+      const rawReports = raw.reports && typeof raw.reports === 'object' ? raw.reports : {};
+      const deletedIds = raw.deletedIds && typeof raw.deletedIds === 'object' ? raw.deletedIds : {};
+      const reports = {};
+
+      Object.keys(rawReports).forEach((rawKey) => {
+        const rep = rawReports[rawKey];
+        if (!rep || typeof rep !== 'object') return;
+
+        let rawSId = rep.siteId;
+        let date = rep.date;
+        if (!date && rawKey.includes('__')) {
+          const parts = rawKey.split('__');
+          rawSId = rawSId || parts[0];
+          date = parts[1];
+        } else if (!date && rawKey.includes('_')) {
+          const lastUnderscore = rawKey.lastIndexOf('_');
+          rawSId = rawSId || rawKey.slice(0, lastUnderscore);
+          date = rawKey.slice(lastUnderscore + 1);
+        }
+        if (!date) return;
+
+        const siteObj = sites.find((s) => s.id === rawSId);
+        const siteId = siteIdAlias[rawSId] || canonicalSiteId(rawSId, siteObj ? siteObj.name : '');
+        const cleanKey = `${siteId}__${date}`;
+        const nowTs = typeof rep.updatedAt === 'number' && rep.updatedAt > 0 ? rep.updatedAt : Date.now();
+
+        const workerHours = rep.workerHours && typeof rep.workerHours === 'object' ? { ...rep.workerHours } : {};
+        const workerHoursUpdatedAt = rep.workerHoursUpdatedAt && typeof rep.workerHoursUpdatedAt === 'object' ? { ...rep.workerHoursUpdatedAt } : {};
+
+        if (Array.isArray(rep.workers)) {
+          rep.workers.forEach((rw) => {
+            if (!rw || !rw.name) return;
+            let matchedW = workers.find((w) => w.name.toLowerCase().trim() === String(rw.name).toLowerCase().trim());
+            if (!matchedW) {
+              matchedW = { id: 'w_' + (workers.length + 1) + '_' + Date.now(), name: String(rw.name).trim() };
+              workers.push(matchedW);
+            }
+            const hrs = parseFloat(rw.hours) || 0;
+            if (hrs > 0) {
+              workerHours[matchedW.id] = hrs;
+              workerHoursUpdatedAt[matchedW.id] = nowTs;
+            }
+          });
+        }
+
+        const subs = Array.isArray(rep.subcontractors)
+          ? rep.subcontractors
+              .filter((s) => s && !deletedIds[s.id])
+              .map((s, idx) => ({
+                id: s.id || `sub_${cleanKey}_${idx}`,
+                company: String(s.company || ''),
+                workersCount: s.workersCount === '' || s.workersCount == null ? '' : Number(s.workersCount),
+                works: String(s.works || s.work || ''),
+                updatedAt: typeof s.updatedAt === 'number' ? s.updatedAt : nowTs
+              }))
+          : [];
+
+        const ddts = Array.isArray(rep.ddts)
+          ? rep.ddts
+              .filter((d) => d && !deletedIds[d.id])
+              .map((d, idx) => ({
+                id: d.id || `ddt_${cleanKey}_${idx}`,
+                ddtNumber: String(d.ddtNumber || ''),
+                supplier: String(d.supplier || ''),
+                materialsText: String(d.materialsText || (Array.isArray(d.materials) ? d.materials.join('\n') : '')),
+                updatedAt: typeof d.updatedAt === 'number' ? d.updatedAt : nowTs
+              }))
+          : [];
+
+        const normalizedRep = {
+          siteId,
+          date,
+          workerHours,
+          workerHoursUpdatedAt,
+          internalWorks: typeof rep.internalWorks === 'string' ? rep.internalWorks : '',
+          internalWorksUpdatedAt: typeof rep.internalWorksUpdatedAt === 'number' ? rep.internalWorksUpdatedAt : (rep.internalWorks ? nowTs : 0),
+          subcontractors: subs,
+          ddts,
+          trainingNotes: typeof rep.trainingNotes === 'string' ? rep.trainingNotes : '',
+          trainingNotesUpdatedAt: typeof rep.trainingNotesUpdatedAt === 'number' ? rep.trainingNotesUpdatedAt : (rep.trainingNotes ? nowTs : 0),
+          generalNotes: typeof rep.generalNotes === 'string' ? rep.generalNotes : '',
+          generalNotesUpdatedAt: typeof rep.generalNotesUpdatedAt === 'number' ? rep.generalNotesUpdatedAt : (rep.generalNotes ? nowTs : 0),
+          updatedAt: nowTs
+        };
+
+        if (!reports[cleanKey]) {
+          reports[cleanKey] = normalizedRep;
+        } else {
+          // Unisce eventuali due chiavi duplicate che puntano allo stesso cantiere e giorno
+          const prev = reports[cleanKey];
+          Object.assign(prev.workerHours, normalizedRep.workerHours);
+          Object.assign(prev.workerHoursUpdatedAt, normalizedRep.workerHoursUpdatedAt);
+          if (normalizedRep.internalWorks && normalizedRep.internalWorks.length >= prev.internalWorks.length) {
+            prev.internalWorks = normalizedRep.internalWorks;
+          }
+          if (normalizedRep.trainingNotes && normalizedRep.trainingNotes.length >= prev.trainingNotes.length) {
+            prev.trainingNotes = normalizedRep.trainingNotes;
+          }
+          if (normalizedRep.generalNotes && normalizedRep.generalNotes.length >= prev.generalNotes.length) {
+            prev.generalNotes = normalizedRep.generalNotes;
+          }
+          prev.subcontractors = mergeById(prev.subcontractors, normalizedRep.subcontractors, deletedIds);
+          prev.ddts = mergeById(prev.ddts, normalizedRep.ddts, deletedIds);
+          prev.updatedAt = Math.max(prev.updatedAt, normalizedRep.updatedAt);
+        }
+      });
+
+      return {
+        sites,
+        workers,
+        reports,
+        deletedIds,
+        updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : 0
+      };
+    }
+
+    function loadLocalState() {
+      try {
+        let initialized = false;
+        for (const key of ALL_LOCAL_KEYS) {
+          const rawStr = localStorage.getItem(key);
+          if (!rawStr) continue;
+          const parsed = JSON.parse(rawStr);
+          if (!initialized) {
+            appState = normalizeState(parsed);
+            initialized = true;
+          } else {
+            mergeIncomingState(parsed);
+          }
+        }
+        saveStateLocalOnly();
+      } catch (e) {
+        console.warn('Errore lettura localStorage:', e);
+      }
+      if (!appState.sites.find((s) => s.id === currentSiteId)) {
+        currentSiteId = appState.sites[0].id;
+      }
+    }
+
+    function getReportKey(siteId = currentSiteId, date = currentDate) {
+      return `${siteId}__${date}`;
+    }
+
+    function getCurrentReport() {
+      const key = getReportKey();
+      if (!appState.reports[key]) {
+        appState.reports[key] = {
+          siteId: currentSiteId,
+          date: currentDate,
+          workerHours: {},
+          workerHoursUpdatedAt: {},
+          internalWorks: '',
+          internalWorksUpdatedAt: 0,
+          subcontractors: [],
+          ddts: [],
+          trainingNotes: '',
+          trainingNotesUpdatedAt: 0,
+          generalNotes: '',
+          generalNotesUpdatedAt: 0,
+          updatedAt: 0
+        };
+      }
+      return appState.reports[key];
+    }
+
+    function touchCurrentReport() {
+      const now = Date.now();
+      const rep = getCurrentReport();
+      rep.siteId = currentSiteId;
+      rep.date = currentDate;
+      rep.updatedAt = now;
+      appState.updatedAt = now;
+      hasLocalUnsavedEdits = true;
+    }
+
+    function saveStateLocalOnly() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        console.error('Errore salvataggio locale:', e);
+      }
+    }
+
+    function scheduleServerSync() {
+      saveStateLocalOnly();
+      setSyncIndicator('pending', 'Salvataggio su PC Ufficio...');
+      clearTimeout(syncDebounceTimer);
+      syncDebounceTimer = setTimeout(async () => {
+        await syncWithOfficeServer({ push: true, renderAfter: false });
+      }, 700);
+    }
+
+    function setSyncIndicator(status, text) {
+      const dot = document.getElementById('sync-dot');
+      const label = document.getElementById('sync-status-text');
+      if (!dot || !label) return;
+      label.textContent = text;
+      dot.className = 'w-2 h-2 rounded-full ';
+      if (status === 'ok') dot.className += 'bg-emerald-400';
+      else if (status === 'pending') dot.className += 'bg-amber-400 animate-pulse';
+      else dot.className += 'bg-rose-400';
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      const txt = document.getElementById('toast-text');
+      if (!toast || !txt) return;
+      txt.textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 3200);
+    }
+
+    // =========================================================
+    // 2. MERGE NON-DISTRUTTIVO CON IL PC DELL'UFFICIO
+    // =========================================================
+    function mergeById(localArr, remoteArr, deletedIds) {
+      const map = new Map();
+      (localArr || []).forEach((item) => {
+        if (item && item.id && !deletedIds[item.id]) {
+          map.set(item.id, { ...item });
+        }
+      });
+      (remoteArr || []).forEach((item) => {
+        if (!item || !item.id || deletedIds[item.id]) return;
+        const existing = map.get(item.id);
+        if (!existing) {
+          map.set(item.id, { ...item });
+        } else if ((item.updatedAt || 0) > (existing.updatedAt || 0)) {
+          map.set(item.id, { ...item });
+        }
+      });
+      return Array.from(map.values());
+    }
+
+    function mergeIncomingState(rawIncoming) {
+      if (!rawIncoming || typeof rawIncoming !== 'object' || !rawIncoming.reports) {
+        return false;
+      }
+      const incoming = normalizeState(rawIncoming);
+      let changed = false;
+
+      Object.keys(incoming.deletedIds || {}).forEach((delId) => {
+        const remTs = incoming.deletedIds[delId] || 0;
+        if (!appState.deletedIds[delId] || remTs > appState.deletedIds[delId]) {
+          appState.deletedIds[delId] = remTs;
+          changed = true;
+        }
+      });
+
+      const siteMap = new Map(appState.sites.map((s) => [s.id, s]));
+      incoming.sites.forEach((s) => {
+        if (!appState.deletedIds[s.id] && !siteMap.has(s.id)) {
+          siteMap.set(s.id, s);
+          changed = true;
+        }
+      });
+      appState.sites = Array.from(siteMap.values());
+
+      const workerMap = new Map(appState.workers.map((w) => [w.id, w]));
+      incoming.workers.forEach((w) => {
+        if (!appState.deletedIds[w.id] && !workerMap.has(w.id)) {
+          workerMap.set(w.id, w);
+          changed = true;
+        }
+      });
+      appState.workers = Array.from(workerMap.values());
+
+      Object.keys(incoming.reports).forEach((key) => {
+        const remRep = incoming.reports[key];
+        const locRep = appState.reports[key];
+
+        if (!locRep) {
+          appState.reports[key] = remRep;
+          changed = true;
+          return;
+        }
+
+        const allWorkerIds = new Set([
+          ...Object.keys(locRep.workerHours || {}),
+          ...Object.keys(remRep.workerHours || {}),
+          ...Object.keys(locRep.workerHoursUpdatedAt || {}),
+          ...Object.keys(remRep.workerHoursUpdatedAt || {})
+        ]);
+        allWorkerIds.forEach((wId) => {
+          const locTs = (locRep.workerHoursUpdatedAt && locRep.workerHoursUpdatedAt[wId]) || 0;
+          const remTs = (remRep.workerHoursUpdatedAt && remRep.workerHoursUpdatedAt[wId]) || remRep.updatedAt || 0;
+          if (remTs > locTs) {
+            const remVal = remRep.workerHours ? remRep.workerHours[wId] : undefined;
+            if (remVal === undefined || remVal === null || remVal === 0) {
+              if (locRep.workerHours[wId] !== undefined) {
+                delete locRep.workerHours[wId];
+                changed = true;
+              }
+            } else if (locRep.workerHours[wId] !== remVal) {
+              locRep.workerHours[wId] = remVal;
+              changed = true;
+            }
+            locRep.workerHoursUpdatedAt[wId] = remTs;
+          }
+        });
+
+        if ((remRep.internalWorksUpdatedAt || 0) > (locRep.internalWorksUpdatedAt || 0)) {
+          if (locRep.internalWorks !== remRep.internalWorks) {
+            locRep.internalWorks = remRep.internalWorks;
+            changed = true;
+          }
+          locRep.internalWorksUpdatedAt = remRep.internalWorksUpdatedAt;
+        }
+
+        if ((remRep.trainingNotesUpdatedAt || 0) > (locRep.trainingNotesUpdatedAt || 0)) {
+          if (locRep.trainingNotes !== remRep.trainingNotes) {
+            locRep.trainingNotes = remRep.trainingNotes;
+            changed = true;
+          }
+          locRep.trainingNotesUpdatedAt = remRep.trainingNotesUpdatedAt;
+        }
+
+        if ((remRep.generalNotesUpdatedAt || 0) > (locRep.generalNotesUpdatedAt || 0)) {
+          if (locRep.generalNotes !== remRep.generalNotes) {
+            locRep.generalNotes = remRep.generalNotes;
+            changed = true;
+          }
+          locRep.generalNotesUpdatedAt = remRep.generalNotesUpdatedAt;
+        }
+
+        const prevSubJson = JSON.stringify(locRep.subcontractors);
+        locRep.subcontractors = mergeById(locRep.subcontractors, remRep.subcontractors, appState.deletedIds);
+        if (JSON.stringify(locRep.subcontractors) !== prevSubJson) changed = true;
+
+        const prevDdtJson = JSON.stringify(locRep.ddts);
+        locRep.ddts = mergeById(locRep.ddts, remRep.ddts, appState.deletedIds);
+        if (JSON.stringify(locRep.ddts) !== prevDdtJson) changed = true;
+
+        locRep.updatedAt = Math.max(locRep.updatedAt || 0, remRep.updatedAt || 0);
+      });
+
+      if (changed) {
+        saveStateLocalOnly();
+      }
+      return changed;
+    }
+
+    function hasAnyMeaningfulData(stateObj) {
+      if (!stateObj || !stateObj.reports) return false;
+      return Object.values(stateObj.reports).some((rep) => {
+        if (!rep) return false;
+        const hasHrs = Object.values(rep.workerHours || {}).some((h) => Number(h) > 0);
+        return (
+          hasHrs ||
+          Boolean(rep.internalWorks && rep.internalWorks.trim()) ||
+          (rep.subcontractors && rep.subcontractors.length > 0) ||
+          (rep.ddts && rep.ddts.length > 0) ||
+          Boolean(rep.trainingNotes && rep.trainingNotes.trim()) ||
+          Boolean(rep.generalNotes && rep.generalNotes.trim())
+        );
+      });
+    }
+
+    // =========================================================
+    // 3. COMUNICAZIONE DIRETTA CON IL PC DELL'UFFICIO (/dati)
+    // =========================================================
+    async function syncWithOfficeServer({ push = false, renderAfter = true, showConfirmation = false } = {}) {
+      if (isSyncingNow) return false;
+      if (!navigator.onLine) {
+        setSyncIndicator('offline', 'Offline (salvato sul telefono)');
+        if (showConfirmation) showToast('Salvato sul telefono (verrà inviato al PC appena torna rete)');
+        return false;
+      }
+
+      isSyncingNow = true;
+      try {
+        const endpoint = `${officeServerUrl}/dati`;
+
+        const getRes = await fetch(`${endpoint}?_t=${Date.now()}`, {
+          method: 'GET',
+          cache: 'no-store'
+        });
+        if (!getRes.ok) throw new Error('GET HTTP ' + getRes.status);
+
+        const serverData = await getRes.json();
+        const serverIsEmpty = !serverData || !serverData.reports || Object.keys(serverData).length === 0;
+        const normalizedServer = !serverIsEmpty ? normalizeState(serverData) : null;
+        const serverHasData = normalizedServer ? hasAnyMeaningfulData(normalizedServer) : false;
+
+        // 1. Prima assorbe sempre tutti i dati presenti sul PC dell'ufficio
+        const mergedChangesFromServer = normalizedServer ? mergeIncomingState(normalizedServer) : false;
+        const localHasData = hasAnyMeaningfulData(appState);
+
+        // 2. Se abbiamo unito dati locali + server, oppure se ci sono modifiche locali, aggiorna il server senza mai svuotarlo
+        const safeToPush = localHasData && (push || hasLocalUnsavedEdits || !serverHasData || mergedChangesFromServer);
+
+        if (safeToPush) {
+          const postRes = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(appState)
+          });
+          if (!postRes.ok) throw new Error('POST HTTP ' + postRes.status);
+          hasLocalUnsavedEdits = false;
+        }
+
+        setSyncIndicator('ok', 'Connesso a PC Ufficio');
+        if (mergedChangesFromServer && renderAfter && !isEditingInput && !frozenPdfSnapshot) {
+          renderAll();
+        }
+        if (showConfirmation) {
+          showToast('Sincronizzato con il PC dell’ufficio!');
+        }
+        return true;
+      } catch (err) {
+        console.warn('Errore connessione PC Ufficio:', err);
+        setSyncIndicator('offline', 'PC Ufficio non raggiungibile (salvato in locale)');
+        if (showConfirmation) {
+          showToast('PC Ufficio non raggiungibile: controlla indirizzo in "Server PC".');
+        }
+        return false;
+      } finally {
+        isSyncingNow = false;
+      }
+    }
+
+    async function recoverAndMergeAllSources() {
+      try {
+        setSyncIndicator('pending', 'Recupero completo in corso...');
+        // 1. Rilegge tutte le memorie locali v1/v3/v4 del dispositivo
+        loadLocalState();
+
+        // 2. Scarica il file del PC dell'ufficio e lo FONDE (non lo sovrascrive) con i dati del telefono
+        const res = await fetch(`${officeServerUrl}/dati?_t=${Date.now()}`, {
+          method: 'GET',
+          cache: 'no-store'
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const serverData = await res.json();
+        if (serverData && typeof serverData === 'object') {
+          mergeIncomingState(serverData);
+        }
+
+        saveStateLocalOnly();
+        renderAll();
+
+        // 3. Rimanda al PC dell'ufficio l'archivio completo unito
+        if (hasAnyMeaningfulData(appState)) {
+          await fetch(`${officeServerUrl}/dati`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(appState)
+          });
+        }
+
+        const totalDays = Object.keys(appState.reports || {}).filter((k) => {
+          const r = appState.reports[k];
+          return r && (Object.keys(r.workerHours || {}).length > 0 || (r.internalWorks || '').trim() || (r.ddts || []).length > 0 || (r.subcontractors || []).length > 0);
+        }).length;
+
+        setSyncIndicator('ok', 'Connesso a PC Ufficio');
+        closeModal('modal-sync');
+        showToast(`Recuperate e unite ${totalDays} giornate tra PC e telefono!`);
+      } catch (e) {
+        setSyncIndicator('offline', 'PC Ufficio non raggiungibile');
+        showToast('Impossibile collegarsi al PC Ufficio: verifica l’indirizzo.');
+      }
+    }
+
+    async function saveDayAndSyncNow() {
+      const btn = document.getElementById('btn-save-day-green');
+      const hint = document.getElementById('last-saved-hint');
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<i data-lucide="loader-2" class="w-6 h-6 animate-spin"></i><span>SALVATAGGIO SU PC UFFICIO...</span>`;
+        if (window.lucide) lucide.createIcons();
+      }
+
+      touchCurrentReport();
+      saveStateLocalOnly();
+
+      const ok = await syncWithOfficeServer({ push: true, renderAfter: true, showConfirmation: false });
+
+      const nowStr = new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      if (hint) {
+        hint.textContent = ok
+          ? `Ultimo salvataggio sul PC dell'ufficio alle ${nowStr}`
+          : `Salvato sul telefono alle ${nowStr} — verrà inviato al PC dell'ufficio appena raggiungibile`;
+      }
+
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = `<i data-lucide="check-circle-2" class="w-6 h-6"></i><span>GIORNATA SALVATA!</span>`;
+        if (window.lucide) lucide.createIcons();
+        setTimeout(() => {
+          btn.innerHTML = `<i data-lucide="save" class="w-6 h-6"></i><span>SALVA GIORNATA</span>`;
+          if (window.lucide) lucide.createIcons();
+        }, 2200);
+      }
+
+      showToast(ok ? 'Giornata salvata sul PC dell’ufficio!' : 'Salvato sul telefono!');
+    }
+
+    // =========================================================
+    // 4. AZIONI UTENTE SUL RAPPORTINO GIORNALIERO
+    // =========================================================
+    function handleSiteChange(siteId) {
+      currentSiteId = siteId;
+      renderAll();
+    }
+
+    function handleDateChange(dateVal) {
+      if (!dateVal) return;
+      currentDate = dateVal;
+      calendarViewDate = new Date(dateVal + 'T12:00:00');
+      renderAll();
+    }
+
+    function changeDate(deltaDays) {
+      const d = new Date(currentDate + 'T12:00:00');
+      d.setDate(d.getDate() + deltaDays);
+      const iso = d.toISOString().split('T')[0];
+      handleDateChange(iso);
+    }
+
+    function setToday() {
+      handleDateChange(getTodayISO());
+    }
+
+    function updateWorkerHours(workerId, val) {
+      const rep = getCurrentReport();
+      const now = Date.now();
+      const num = val === '' ? '' : Math.max(0, Math.min(24, parseFloat(val)));
+      if (num === '' || isNaN(num) || num === 0) {
+        delete rep.workerHours[workerId];
+      } else {
+        rep.workerHours[workerId] = num;
+      }
+      rep.workerHoursUpdatedAt[workerId] = now;
+      touchCurrentReport();
+      updateTotalHoursBadge();
+      renderCalendar();
+      scheduleServerSync();
+    }
+
+    function setQuickHours(workerId, hours) {
+      const rep = getCurrentReport();
+      const now = Date.now();
+      if (rep.workerHours[workerId] === hours) {
+        delete rep.workerHours[workerId];
+      } else {
+        rep.workerHours[workerId] = hours;
+      }
+      rep.workerHoursUpdatedAt[workerId] = now;
+      touchCurrentReport();
+      renderWorkers();
+      renderCalendar();
+      scheduleServerSync();
+    }
+
+    function updateInternalWorks(val) {
+      const rep = getCurrentReport();
+      rep.internalWorks = val;
+      rep.internalWorksUpdatedAt = Date.now();
+      touchCurrentReport();
+      scheduleServerSync();
+    }
+
+    function updateTrainingNotes(val) {
+      const rep = getCurrentReport();
+      rep.trainingNotes = val;
+      rep.trainingNotesUpdatedAt = Date.now();
+      touchCurrentReport();
+      scheduleServerSync();
+    }
+
+    function updateGeneralNotes(val) {
+      const rep = getCurrentReport();
+      rep.generalNotes = val;
+      rep.generalNotesUpdatedAt = Date.now();
+      touchCurrentReport();
+      scheduleServerSync();
+    }
+
+    function addSubcontractor() {
+      const rep = getCurrentReport();
+      const now = Date.now();
+      rep.subcontractors.push({
+        id: 'sub_' + now + '_' + Math.random().toString(36).slice(2, 6),
+        company: '',
+        workersCount: '',
+        works: '',
+        updatedAt: now
+      });
+      touchCurrentReport();
+      renderSubcontractors();
+      renderCalendar();
+      if (window.lucide) lucide.createIcons();
+      scheduleServerSync();
+    }
+
+    function updateSubcontractor(id, field, val) {
+      const rep = getCurrentReport();
+      const item = rep.subcontractors.find((s) => s.id === id);
+      if (!item) return;
+      item[field] = field === 'workersCount' ? (val === '' ? '' : Number(val)) : val;
+      item.updatedAt = Date.now();
+      touchCurrentReport();
+      scheduleServerSync();
+    }
+
+    function removeSubcontractor(id) {
+      const rep = getCurrentReport();
+      rep.subcontractors = rep.subcontractors.filter((s) => s.id !== id);
+      appState.deletedIds[id] = Date.now();
+      touchCurrentReport();
+      renderSubcontractors();
+      renderCalendar();
+      if (window.lucide) lucide.createIcons();
+      scheduleServerSync();
+    }
+
+    function addManualDDT() {
+      const rep = getCurrentReport();
+      const now = Date.now();
+      rep.ddts.push({
+        id: 'ddt_' + now + '_' + Math.random().toString(36).slice(2, 6),
+        ddtNumber: '',
+        supplier: '',
+        materialsText: '',
+        updatedAt: now
+      });
+      touchCurrentReport();
+      renderDDTs();
+      renderCalendar();
+      if (window.lucide) lucide.createIcons();
+      scheduleServerSync();
+    }
+
+    function updateDDT(id, field, val) {
+      const rep = getCurrentReport();
+      const item = rep.ddts.find((d) => d.id === id);
+      if (!item) return;
+      item[field] = val;
+      item.updatedAt = Date.now();
+      touchCurrentReport();
+      scheduleServerSync();
+    }
+
+    function removeDDT(id) {
+      const rep = getCurrentReport();
+      rep.ddts = rep.ddts.filter((d) => d.id !== id);
+      appState.deletedIds[id] = Date.now();
+      touchCurrentReport();
+      renderDDTs();
+      renderCalendar();
+      if (window.lucide) lucide.createIcons();
+      scheduleServerSync();
+    }
+
+    // =========================================================
+    // 5. GESTIONE CANTIERI, OPERAI E SERVER PC UFFICIO
+    // =========================================================
+    function addNewSite() {
+      const input = document.getElementById('new-site-name');
+      const name = (input.value || '').trim();
+      if (!name) return;
+      const id = 'site_' + Date.now();
+      appState.sites.push({ id, name });
+      appState.updatedAt = Date.now();
+      hasLocalUnsavedEdits = true;
+      currentSiteId = id;
+      input.value = '';
+      renderAll();
+      renderSettingsLists();
+      scheduleServerSync();
+      showToast('Cantiere aggiunto!');
+    }
+
+    function removeSite(siteId) {
+      if (appState.sites.length <= 1) {
+        showToast('Deve esserci almeno un cantiere attivo.');
+        return;
+      }
+      if (!confirm('Eliminare questo cantiere dall’elenco?')) return;
+      appState.sites = appState.sites.filter((s) => s.id !== siteId);
+      appState.deletedIds[siteId] = Date.now();
+      if (currentSiteId === siteId) currentSiteId = appState.sites[0].id;
+      appState.updatedAt = Date.now();
+      hasLocalUnsavedEdits = true;
+      renderAll();
+      renderSettingsLists();
+      scheduleServerSync();
+    }
+
+    function addNewWorker() {
+      const input = document.getElementById('new-worker-name');
+      const name = (input.value || '').trim();
+      if (!name) return;
+      appState.workers.push({ id: 'w_' + Date.now(), name });
+      appState.updatedAt = Date.now();
+      hasLocalUnsavedEdits = true;
+      input.value = '';
+      renderWorkers();
+      renderSettingsLists();
+      scheduleServerSync();
+      showToast('Operaio aggiunto!');
+    }
+
+    function removeWorker(workerId) {
+      if (!confirm('Rimuovere questo operaio dalla squadra?')) return;
+      appState.workers = appState.workers.filter((w) => w.id !== workerId);
+      appState.deletedIds[workerId] = Date.now();
+      appState.updatedAt = Date.now();
+      hasLocalUnsavedEdits = true;
+      renderWorkers();
+      renderSettingsLists();
+      scheduleServerSync();
+    }
+
+    async function saveServerUrl() {
+      const val = (document.getElementById('input-server-url').value || '').trim().replace(/\/+$/, '');
+      if (!val || !val.startsWith('http')) {
+        showToast('Inserisci un indirizzo valido (es. https://...trycloudflare.com)');
+        return;
+      }
+      officeServerUrl = val;
+      localStorage.setItem(SERVER_URL_KEY, officeServerUrl);
+      closeModal('modal-sync');
+      await forceManualSync();
+    }
+
+    function resetDefaultServerUrl() {
+      officeServerUrl = DEFAULT_SERVER_URL;
+      localStorage.setItem(SERVER_URL_KEY, officeServerUrl);
+      document.getElementById('input-server-url').value = officeServerUrl;
+      showToast('Indirizzo ripristinato!');
+    }
+
+    async function forceManualSync() {
+      setSyncIndicator('pending', 'Allineamento con PC Ufficio...');
+      await syncWithOfficeServer({ push: false, renderAfter: true, showConfirmation: true });
+    }
+
+    // =========================================================
+    // 6. RENDERING INTERFACCIA
+    // =========================================================
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderSiteSelect() {
+      const sel = document.getElementById('select-site');
+      sel.innerHTML = appState.sites
+        .map((s) => `<option value="${escapeHtml(s.id)}" ${s.id === currentSiteId ? 'selected' : ''}>${escapeHtml(s.name)}</option>`)
+        .join('');
+    }
+
+    function updateTotalHoursBadge() {
+      const rep = getCurrentReport();
+      const total = Object.values(rep.workerHours || {}).reduce((acc, v) => acc + (parseFloat(v) || 0), 0);
+      document.getElementById('badge-total-hours').textContent = `${total} ${total === 1 ? 'ora' : 'ore'}`;
+    }
+
+    function renderWorkers() {
+      const container = document.getElementById('workers-list');
+      const rep = getCurrentReport();
+
+      if (!appState.workers.length) {
+        container.innerHTML = `<p class="text-sm text-slate-500 text-center py-4">Nessun operaio in elenco. Aggiungilo dalle impostazioni.</p>`;
+        updateTotalHoursBadge();
+        return;
+      }
+
+      container.innerHTML = appState.workers
+        .map((w) => {
+          const hrs = rep.workerHours[w.id] ?? '';
+          const isPresent = Number(hrs) > 0;
+          return `
+            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${isPresent ? 'bg-amber-50/70 border-amber-300' : 'bg-slate-50 border-slate-200'}">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${isPresent ? 'bg-amber-500 text-slate-900' : 'bg-slate-200 text-slate-600'}">
+                  ${escapeHtml(w.name.slice(0, 2).toUpperCase())}
+                </div>
+                <span class="font-semibold text-sm text-slate-800 truncate">${escapeHtml(w.name)}</span>
+              </div>
+
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="setQuickHours('${w.id}', 8)" class="px-2 py-1.5 rounded-lg text-xs font-bold border transition ${hrs === 8 ? 'bg-amber-500 text-slate-900 border-amber-600' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'}">
+                  8h
+                </button>
+                <button type="button" onclick="setQuickHours('${w.id}', 4)" class="px-2 py-1.5 rounded-lg text-xs font-bold border transition ${hrs === 4 ? 'bg-amber-500 text-slate-900 border-amber-600' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'}">
+                  4h
+                </button>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  max="24"
+                  value="${hrs}"
+                  placeholder="0"
+                  oninput="updateWorkerHours('${w.id}', this.value)"
+                  class="w-16 text-center font-bold text-sm bg-white border border-slate-300 rounded-lg py-1.5 focus:outline-none focus:border-amber-500"
+                />
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      updateTotalHoursBadge();
+    }
+
+    function renderSubcontractors() {
+      const container = document.getElementById('subcontractors-list');
+      const rep = getCurrentReport();
+
+      if (!rep.subcontractors.length) {
+        container.innerHTML = `
+          <div class="text-center py-5 text-slate-400 text-xs">
+            Nessuna ditta esterna registrata oggi. Tocca <strong>"+ Aggiungi Ditta"</strong> per inserirne una.
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = rep.subcontractors
+        .map(
+          (sub, idx) => `
+          <div class="p-3.5 rounded-xl bg-indigo-50/50 border border-indigo-200 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-indigo-800">Ditta Esterna #${idx + 1}</span>
+              <button type="button" onclick="removeSubcontractor('${sub.id}')" class="text-rose-500 hover:text-rose-700 p-1" title="Rimuovi ditta">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <div class="col-span-2">
+                <label class="block text-[11px] font-bold text-slate-600 mb-0.5">Nome Ditta</label>
+                <input type="text" value="${escapeHtml(sub.company)}" oninput="updateSubcontractor('${sub.id}', 'company', this.value)" placeholder="Es. Idraulica Rossi Srl" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-sm font-semibold focus:outline-none focus:border-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-0.5">N° Operai</label>
+                <input type="number" min="0" value="${sub.workersCount}" oninput="updateSubcontractor('${sub.id}', 'workersCount', this.value)" placeholder="2" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-sm font-semibold text-center focus:outline-none focus:border-indigo-500" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-0.5">Lavorazioni Eseguite</label>
+              <textarea rows="2" oninput="updateSubcontractor('${sub.id}', 'works', this.value)" placeholder="Descrivi cosa ha fatto la ditta..." class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-sm focus:outline-none focus:border-indigo-500">${escapeHtml(sub.works)}</textarea>
+            </div>
+          </div>
+        `
+        )
+        .join('');
+    }
+
+    function renderDDTs() {
+      const container = document.getElementById('ddt-list');
+      const rep = getCurrentReport();
+
+      if (!rep.ddts.length) {
+        container.innerHTML = `
+          <div class="text-center py-5 text-slate-400 text-xs">
+            Nessun DDT registrato oggi. Tocca <strong>"+ Aggiungi DDT"</strong> per inserire bolla e materiali.
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = rep.ddts
+        .map(
+          (ddt, idx) => `
+          <div class="p-3.5 rounded-xl bg-emerald-50/50 border border-emerald-200 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-800">DDT / Bolla #${idx + 1}</span>
+              <button type="button" onclick="removeDDT('${ddt.id}')" class="text-rose-500 hover:text-rose-700 p-1" title="Elimina DDT">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-0.5">Numero DDT / Bolla</label>
+                <input type="text" value="${escapeHtml(ddt.ddtNumber)}" oninput="updateDDT('${ddt.id}', 'ddtNumber', this.value)" placeholder="Es. 1425/A" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-sm font-semibold focus:outline-none focus:border-emerald-500" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-0.5">Azienda Fornitrice</label>
+                <input type="text" value="${escapeHtml(ddt.supplier)}" oninput="updateDDT('${ddt.id}', 'supplier', this.value)" placeholder="Es. Edilizia Moderna Srl" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-sm font-semibold focus:outline-none focus:border-emerald-500" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-0.5">Materiali Entrati & Quantità</label>
+              <textarea rows="2" oninput="updateDDT('${ddt.id}', 'materialsText', this.value)" placeholder="Es. 40 sacchi cemento 32.5, 2 bancali mattoni forati..." class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-sm focus:outline-none focus:border-emerald-500">${escapeHtml(ddt.materialsText)}</textarea>
+            </div>
+          </div>
+        `
+        )
+        .join('');
+    }
+
+    function renderSettingsLists() {
+      document.getElementById('settings-sites-list').innerHTML = appState.sites
+        .map(
+          (s) => `
+          <div class="flex items-center justify-between bg-slate-50 border border-slate-200 px-3 py-2 rounded-xl">
+            <span class="font-semibold text-sm text-slate-800">${escapeHtml(s.name)}</span>
+            <button onclick="removeSite('${s.id}')" class="text-rose-500 hover:text-rose-700 p-1">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        `
+        )
+        .join('');
+
+      document.getElementById('settings-workers-list').innerHTML = appState.workers
+        .map(
+          (w) => `
+          <div class="flex items-center justify-between bg-slate-50 border border-slate-200 px-3 py-2 rounded-xl">
+            <span class="font-semibold text-sm text-slate-800">${escapeHtml(w.name)}</span>
+            <button onclick="removeWorker('${w.id}')" class="text-rose-500 hover:text-rose-700 p-1">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        `
+        )
+        .join('');
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function toggleCalendarDrawer() {
+      const el = document.getElementById('calendar-drawer');
+      el.classList.toggle('hidden');
+      if (!el.classList.contains('hidden')) renderCalendar();
+    }
+
+    function shiftCalendarMonth(delta) {
+      calendarViewDate.setMonth(calendarViewDate.getMonth() + delta);
+      renderCalendar();
+    }
+
+    function dayHasData(siteId, isoDate) {
+      const rep = appState.reports[getReportKey(siteId, isoDate)];
+      if (!rep) return false;
+      const hasHours = Object.values(rep.workerHours || {}).some((h) => Number(h) > 0);
+      return (
+        hasHours ||
+        (rep.internalWorks && rep.internalWorks.trim() !== '') ||
+        (rep.subcontractors && rep.subcontractors.length > 0) ||
+        (rep.ddts && rep.ddts.length > 0) ||
+        (rep.trainingNotes && rep.trainingNotes.trim() !== '') ||
+        (rep.generalNotes && rep.generalNotes.trim() !== '')
+      );
+    }
+
+    function renderCalendar() {
+      const titleEl = document.getElementById('calendar-month-title');
+      const gridEl = document.getElementById('calendar-grid');
+      if (!titleEl || !gridEl) return;
+
+      const year = calendarViewDate.getFullYear();
+      const month = calendarViewDate.getMonth();
+      titleEl.textContent = calendarViewDate.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
+
+      const firstDay = new Date(year, month, 1);
+      const startOffset = (firstDay.getDay() + 6) % 7;
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+      let html = '';
+      for (let i = 0; i < startOffset; i++) {
+        html += `<div></div>`;
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const isSelected = iso === currentDate;
+        const hasData = dayHasData(currentSiteId, iso);
+        html += `
+          <button type="button" onclick="handleDateChange('${iso}')" class="relative h-10 rounded-xl font-bold text-xs flex flex-col items-center justify-center transition ${
+            isSelected
+              ? 'bg-amber-500 text-slate-900 shadow-xs'
+              : hasData
+              ? 'bg-emerald-50 text-emerald-900 border border-emerald-200 hover:bg-emerald-100'
+              : 'hover:bg-slate-100 text-slate-700'
+          }">
+            <span>${d}</span>
+            ${hasData ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-slate-900' : 'bg-emerald-500'} mt-0.5"></span>` : ''}
+          </button>
+        `;
+      }
+      gridEl.innerHTML = html;
+    }
+
+    function renderAll() {
+      renderSiteSelect();
+      document.getElementById('input-date').value = currentDate;
+
+      const rep = getCurrentReport();
+      document.getElementById('input-internal-works').value = rep.internalWorks || '';
+      document.getElementById('input-training').value = rep.trainingNotes || '';
+      document.getElementById('input-notes').value = rep.generalNotes || '';
+
+      renderWorkers();
+      renderSubcontractors();
+      renderDDTs();
+      renderCalendar();
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // =========================================================
+    // 7. MODALI & ESPORTAZIONE PDF UNIFICATA
+    // =========================================================
+    function openModal(id) {
+      if (id === 'modal-settings') renderSettingsLists();
+      if (id === 'modal-sync') {
+        document.getElementById('input-server-url').value = officeServerUrl;
+      }
+      if (id === 'modal-excel') {
+        const d = new Date(currentDate + 'T12:00:00');
+        const firstOfMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
+        document.getElementById('excel-date-from').value = firstOfMonth;
+        document.getElementById('excel-date-to').value = currentDate;
+      }
+      document.getElementById(id).classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function buildFrozenPdfSnapshot() {
+      const site = appState.sites.find((s) => s.id === currentSiteId) || { id: currentSiteId, name: 'Cantiere' };
+      const rep = JSON.parse(JSON.stringify(getCurrentReport()));
+      const workersList = JSON.parse(JSON.stringify(appState.workers));
+
+      const workerRows = workersList
+        .map((w) => ({
+          name: w.name,
+          hours: Number(rep.workerHours[w.id] || 0)
+        }))
+        .filter((r) => r.hours > 0);
+
+      const totalHours = workerRows.reduce((sum, r) => sum + r.hours, 0);
+
+      return {
+        siteName: site.name,
+        dateISO: currentDate,
+        dateIT: formatDateIT(currentDate),
+        workerRows,
+        totalHours,
+        internalWorks: (rep.internalWorks || '').trim(),
+        subcontractors: rep.subcontractors || [],
+        ddts: rep.ddts || [],
+        trainingNotes: (rep.trainingNotes || '').trim(),
+        generalNotes: (rep.generalNotes || '').trim()
+      };
+    }
+
+    function openDailyPdfModal() {
+      saveStateLocalOnly();
+      frozenPdfSnapshot = buildFrozenPdfSnapshot();
+
+      document.getElementById('pdf-preview-site').textContent = frozenPdfSnapshot.siteName;
+      document.getElementById('pdf-preview-date').textContent = frozenPdfSnapshot.dateIT;
+      document.getElementById('pdf-preview-hours').textContent = `${frozenPdfSnapshot.totalHours} ore`;
+      document.getElementById('pdf-preview-counts').textContent =
+        `Operai presenti: ${frozenPdfSnapshot.workerRows.length} • Ditte esterne: ${frozenPdfSnapshot.subcontractors.length} • DDT: ${frozenPdfSnapshot.ddts.length}`;
+
+      openModal('modal-pdf');
+    }
+
+    function closeDailyPdfModal() {
+      frozenPdfSnapshot = null;
+      closeModal('modal-pdf');
+    }
+
+    function generateUnifiedPdfBlob(snap) {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+
+      doc.setFillColor(30, 41, 59);
+      doc.rect(0, 0, 210, 26, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(16);
+      doc.text('RAPPORTINO GIORNALIERO DI CANTIERE', 14, 12);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(10);
+      doc.text(`Cantiere: ${snap.siteName}`, 14, 20);
+      doc.text(`Data: ${snap.dateIT}`, 196, 20, { align: 'right' });
+
+      let y = 33;
+
+      doc.setTextColor(30, 41, 59);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(11);
+      doc.text('1. PRESENZE E ORE SQUADRA INTERNA', 14, y);
+      y += 2;
+
+      const workerBody = snap.workerRows.length
+        ? snap.workerRows.map((r) => [r.name, `${r.hours} ore`])
+        : [['Nessun operaio interno presente nella giornata', '0 ore']];
+
+      workerBody.push([
+        { content: 'TOTALE ORE GIORNALIERE', styles: { fontStyle: 'bold', fillColor: [254, 243, 199] } },
+        { content: `${snap.totalHours} ore`, styles: { fontStyle: 'bold', fillColor: [254, 243, 199] } }
+      ]);
+
+      doc.autoTable({
+        startY: y,
+        head: [['Operaio', 'Ore Lavorate']],
+        body: workerBody,
+        theme: 'grid',
+        headStyles: { fillColor: [51, 65, 85], textColor: 255, fontStyle: 'bold' },
+        styles: { fontSize: 9.5, cellPadding: 2.5, overflow: 'linebreak' },
+        columnStyles: { 0: { cellWidth: 142 }, 1: { cellWidth: 40, halign: 'right' } }
+      });
+
+      y = doc.lastAutoTable.finalY + 8;
+
+      if (y > 260) { doc.addPage(); y = 18; }
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(11);
+      doc.text('2. LAVORAZIONI SVOLTE DAI NOSTRI OPERAI', 14, y);
+      y += 2;
+
+      doc.autoTable({
+        startY: y,
+        body: [[snap.internalWorks || 'Nessuna lavorazione interna annotata.']],
+        theme: 'grid',
+        styles: { fontSize: 9.5, cellPadding: 3, overflow: 'linebreak' },
+        columnStyles: { 0: { cellWidth: 182 } }
+      });
+
+      y = doc.lastAutoTable.finalY + 8;
+
+      if (y > 255) { doc.addPage(); y = 18; }
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(11);
+      doc.text('3. LAVORAZIONI DITTE ESTERNE / SUBAPPALTATORI', 14, y);
+      y += 2;
+
+      const subBody = snap.subcontractors.length
+        ? snap.subcontractors.map((s) => [
+            s.company || 'Ditta non specificata',
+            s.workersCount !== '' && s.workersCount != null ? String(s.workersCount) : '-',
+            s.works || '-'
+          ])
+        : [['Nessuna ditta esterna presente', '-', '-']];
+
+      doc.autoTable({
+        startY: y,
+        head: [['Impresa / Ditta', 'N° Addetti', 'Descrizione Lavorazioni Eseguite']],
+        body: subBody,
+        theme: 'grid',
+        headStyles: { fillColor: [67, 56, 202], textColor: 255, fontStyle: 'bold' },
+        styles: { fontSize: 9.5, cellPadding: 2.5, overflow: 'linebreak' },
+        columnStyles: {
+          0: { cellWidth: 52, fontStyle: 'bold' },
+          1: { cellWidth: 22, halign: 'center' },
+          2: { cellWidth: 108 }
+        }
+      });
+
+      y = doc.lastAutoTable.finalY + 8;
+
+      if (y > 255) { doc.addPage(); y = 18; }
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(11);
+      doc.text('4. MATERIALI ENTRATI E DOCUMENTI DI TRASPORTO (DDT)', 14, y);
+      y += 2;
+
+      const ddtBody = snap.ddts.length
+        ? snap.ddts.map((d) => [
+            d.ddtNumber || '-',
+            d.supplier || '-',
+            d.materialsText || '-'
+          ])
+        : [['-', 'Nessun DDT registrato nella giornata', '-']];
+
+      doc.autoTable({
+        startY: y,
+        head: [['N° DDT', 'Fornitore', 'Materiali e Quantità']],
+        body: ddtBody,
+        theme: 'grid',
+        headStyles: { fillColor: [5, 150, 105], textColor: 255, fontStyle: 'bold' },
+        styles: { fontSize: 9.5, cellPadding: 2.5, overflow: 'linebreak' },
+        columnStyles: {
+          0: { cellWidth: 32, fontStyle: 'bold' },
+          1: { cellWidth: 55, fontStyle: 'bold' },
+          2: { cellWidth: 95 }
+        }
+      });
+
+      y = doc.lastAutoTable.finalY + 8;
+
+      if (y > 250) { doc.addPage(); y = 18; }
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(11);
+      doc.text('5. ADDESTRAMENTO, SICUREZZA E NOTE GENERALI', 14, y);
+      y += 2;
+
+      doc.autoTable({
+        startY: y,
+        body: [
+          ['Addestramento / Sicurezza', snap.trainingNotes || 'Nessuna annotazione.'],
+          ['Note Generali / Meteo', snap.generalNotes || 'Nessuna nota.']
+        ],
+        theme: 'grid',
+        styles: { fontSize: 9.5, cellPadding: 2.5, overflow: 'linebreak' },
+        columnStyles: {
+          0: { cellWidth: 52, fontStyle: 'bold', fillColor: [248, 250, 252] },
+          1: { cellWidth: 130 }
+        }
+      });
+
+      const fileName = `Rapportino_${snap.siteName.replace(/[^a-zA-Z0-9]/g, '_')}_${snap.dateISO}.pdf`;
+      const pdfBlob = doc.output('blob');
+      return { doc, pdfBlob, fileName };
+    }
+
+    async function exportDailyPDF(mode) {
+      const snap = frozenPdfSnapshot || buildFrozenPdfSnapshot();
+      const { doc, pdfBlob, fileName } = generateUnifiedPdfBlob(snap);
+
+      if (mode === 'share') {
+        const file = new File([pdfBlob], fileName, { type: 'application/pdf' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({
+              title: `Rapportino ${snap.siteName} - ${snap.dateIT}`,
+              text: `Rapportino di cantiere (${snap.siteName}) del ${snap.dateIT}`,
+              files: [file]
+            });
+            return;
+          } catch (e) {
+            if (e && e.name === 'AbortError') return;
+          }
+        }
+        doc.save(fileName);
+        showToast('PDF scaricato: ora puoi allegarlo su WhatsApp!');
+        return;
+      }
+
+      doc.save(fileName);
+      showToast('PDF Giornata scaricato!');
+    }
+
+    // =========================================================
+    // 8. ESPORTAZIONE EXCEL: COLONNE GIORNALIERE PER OPERAIO + TOTALE A DESTRA
+    // =========================================================
+    function getDatesBetween(startISO, endISO) {
+      const dates = [];
+      let cur = new Date(startISO + 'T12:00:00');
+      const end = new Date(endISO + 'T12:00:00');
+      while (cur <= end) {
+        dates.push(cur.toISOString().split('T')[0]);
+        cur.setDate(cur.getDate() + 1);
+      }
+      return dates;
+    }
+
+    function exportHoursExcel() {
+      const scope = document.getElementById('excel-site-scope').value;
+      const fromISO = document.getElementById('excel-date-from').value;
+      const toISO = document.getElementById('excel-date-to').value;
+
+      if (!fromISO || !toISO || fromISO > toISO) {
+        showToast('Seleziona un intervallo di date valido (Dal <= Al).');
+        return;
+      }
+
+      const days = getDatesBetween(fromISO, toISO);
+      if (days.length > 93) {
+        showToast('Seleziona al massimo 3 mesi per singola esportazione.');
+        return;
+      }
+
+      const siteObj = appState.sites.find((s) => s.id === currentSiteId);
+      const scopeLabel = scope === 'ALL' ? 'Tutti_i_Cantieri' : (siteObj ? siteObj.name : 'Cantiere');
+
+      const headerRow = ['Operaio'];
+      days.forEach((iso) => {
+        const d = new Date(iso + 'T12:00:00');
+        const ddmm = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+        const weekday = d.toLocaleDateString('it-IT', { weekday: 'short' });
+        headerRow.push(`${ddmm} (${weekday})`);
+      });
+      headerRow.push('Totale Ore');
+
+      const aoa = [headerRow];
+      const dailyTotals = new Array(days.length).fill(0);
+      let grandTotal = 0;
+
+      appState.workers.forEach((worker) => {
+        const row = [worker.name];
+        let workerTotal = 0;
+
+        days.forEach((iso, dayIdx) => {
+          let dayHours = 0;
+          if (scope === 'ALL') {
+            appState.sites.forEach((s) => {
+              const rep = appState.reports[getReportKey(s.id, iso)];
+              if (rep && rep.workerHours && rep.workerHours[worker.id]) {
+                dayHours += Number(rep.workerHours[worker.id]) || 0;
+              }
+            });
+          } else {
+            const rep = appState.reports[getReportKey(currentSiteId, iso)];
+            if (rep && rep.workerHours && rep.workerHours[worker.id]) {
+              dayHours += Number(rep.workerHours[worker.id]) || 0;
+            }
+          }
+
+          row.push(dayHours > 0 ? dayHours : 0);
+          workerTotal += dayHours;
+          dailyTotals[dayIdx] += dayHours;
+        });
+
+        row.push(workerTotal);
+        grandTotal += workerTotal;
+        aoa.push(row);
+      });
+
+      aoa.push(['TOTALE GIORNALIERO', ...dailyTotals, grandTotal]);
+
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!cols'] = [
+        { wch: 24 },
+        ...days.map(() => ({ wch: 13 })),
+        { wch: 14 }
+      ];
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Ore Operai');
+
+      const cleanScope = scopeLabel.replace(/[^a-zA-Z0-9]/g, '_');
+      XLSX.writeFile(wb, `Ore_Operai_${cleanScope}_${fromISO}_al_${toISO}.xlsx`);
+      closeModal('modal-excel');
+      showToast('File Excel scaricato!');
+    }
+
+    // =========================================================
+    // 9. INIZIALIZZAZIONE
+    // =========================================================
+    document.addEventListener('focusin', (e) => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
+        isEditingInput = true;
+      }
+    });
+
+    document.addEventListener('focusout', () => {
+      setTimeout(() => {
+        const active = document.activeElement;
+        isEditingInput = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA');
+      }, 150);
+    });
+
+    window.addEventListener('online', () => {
+      syncWithOfficeServer({ push: false, renderAfter: true });
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        syncWithOfficeServer({ push: false, renderAfter: true });
+      }
+    });
+
+    loadLocalState();
+    renderAll();
+    syncWithOfficeServer({ push: false, renderAfter: true });
+    setInterval(() => {
+      if (!document.hidden && !isEditingInput && !frozenPdfSnapshot) {
+        syncWithOfficeServer({ push: false, renderAfter: true });
+      }
+    }, 6000);
+  </script>
+</body>
+</html>
+```
+
+### Cosa fare subito (1 minuto):
+1. **Carica questo nuovo `index.html` (`v4.3 PC`) su GitHub** e attendi 40 secondi.
+2. **Apri l'app sul telefono dove avevi inserito i rapportini** (il tuo Samsung o quello di Simone), ricarica la pagina finché in alto a sinistra vedi **`v4.3 PC`**.
+3. Tocca **`Server PC`** in alto a destra → premi il pulsante verde **`Recupera e Unisci Tutto (PC + Telefono)`**:
+   - L'app raccoglierà **tutte le giornate** sia dalla memoria interna del telefono (`v1`, `v3`, `v4`) sia dal file `archivio_cantiere.json` del PC della hall, le riunirà per cantiere e salverà l'archivio completo sul PC!
+4. Ricarica la pagina anche sull'altro telefono e sul PC portatile e avrai **tutto l'archivio completo** ovunque.
